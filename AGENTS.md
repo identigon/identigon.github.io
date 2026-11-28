@@ -66,8 +66,10 @@ npm install
 npm run docs:dev       # hot-reload preview, http://localhost:5173/
 ```
 
-Scripts are in `package.json`. `format`/`format:check` (Prettier) are scoped to `*.md` only
-(`.prettierrc.json`'s `overrides`); `format:check` also runs as a pre-commit hook.
+Scripts are in `package.json`. Markdown is formatted and linted by the owner's shared
+`format-markdown` and `lint-markdown` hooks in `.pre-commit-config.yaml`, which carry the config; CI
+runs the hooks on every pull request. Commit subjects follow Conventional Commits and start in lower
+case, as the commit-msg hook requires.
 
 Publishing is automatic via `.github/workflows/deploy.yml` on every push to `main` — no
 release/version step (see `README.md`'s Decisions for why there's no `CHANGELOG.md`/

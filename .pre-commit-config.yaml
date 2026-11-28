@@ -6,30 +6,36 @@
 default_install_hook_types: [pre-commit, commit-msg]
 
 repos:
-  - repo: local
+  # The owner's shared hooks. format-markdown (Prettier) and lint-markdown (markdownlint-cli2) carry
+  # their own config: prose wrapped at 100 columns, code blocks left alone, and markdownlint's
+  # default rules, with this repository's one exception in .markdownlint-cli2.jsonc.
+  # format-markdown runs first, since lint-markdown can't fix long lines. lint-commit-msg applies
+  # commitlint's Conventional Commits rules unchanged, lower-case subject included.
+  # sh-scripts-are-posix fails a `.sh` file whose shebang names Bash. check-pii rejects personal
+  # details in the staged diff and the commit message; check-pii-files and check-pii-history run
+  # by hand: `prek run --stage manual check-pii-files --all-files`, and the same for
+  # check-pii-history.
+  - repo: https://github.com/dconneely/hooks
+    rev: e9bbf7281329b0bc3d8a3ee3864b932d1f7c2cc4 # frozen: v0.3.0
     hooks:
-      # Config lives in .prettierrc.json, not flags here. printWidth there MUST match MD013's own
-      # line_length in .markdownlint-cli2.jsonc - change one, change both.
-      #
-      # embeddedLanguageFormatting: "off" is load-bearing, not cosmetic: Prettier's default
-      # ("auto") tries to reformat recognised-language content INSIDE fenced code blocks too,
-      # which corrupts a YAML flow-mapping followed by a trailing `#` comment
-      # (`key: { ... }  # comment`) - dropped keys, emptied `{ }` blocks.
-      - id: prettier-markdown
-        name: Prettier (auto-format Markdown)
-        language: system
-        entry: npx --yes prettier@3.9.6 --write
-        pass_filenames: true
-        types: [markdown]
-
-  # Structural rules Prettier doesn't check at all (MD024 duplicate headings, MD032 list spacing,
-  # MD060 table style, and the rest of the enabled default rule set). MD013 (line length) has no
-  # auto-fix in any markdownlint implementation, so this only catches a >100-column line;
-  # Prettier's own proseWrap: "always" is what actually fixes it.
-  - repo: https://github.com/DavidAnson/markdownlint-cli2
-    rev: v0.23.2
-    hooks:
-      - id: markdownlint-cli2
+      - id: lint-commit-msg
+      - id: format-markdown
+      - id: lint-markdown
+      - id: sh-scripts-are-posix
+      # The owner's name in the copyright lines: the licence and the site footer
+      - &check-pii
+        id: check-pii
+        args:
+          - --skip-line
+          - 'LICENCE:^Copyright \(c\) [0-9]{4} [A-Z][a-z]+ [A-Z][a-z]+$'
+          - --skip-line
+          - 'docs/\.vitepress/config\.mts:^[[:blank:]]*copyright: .Copyright .+ [0-9]{4} [A-Z][a-z]+ [A-Z][a-z]+.,$'
+      - <<: *check-pii
+        id: check-pii-msg
+      - <<: *check-pii
+        id: check-pii-files
+      - <<: *check-pii
+        id: check-pii-history
 
   # gitleaks-system, not the default gitleaks, which builds the binary from source with Go on
   # first run: that produces an unsigned, reputation-less executable in AppData, which Windows
@@ -74,19 +80,3 @@ repos:
       - id: lychee-system
         stages: [manual]
         args: [--no-progress, --method, get, --max-concurrency, "4"]
-
-  # Conventional Commits, on the commit-msg stage. Python rather than the Node commitlint hook: no
-  # config file, no additional_dependencies, and nothing compiled - matters on Windows, where
-  # Smart App Control blocks locally built binaries.
-  #
-  # No `args:` - left at the hook's own built-in default type list (build, chore, ci, docs, feat,
-  # fix, perf, refactor, revert, style, test), shared across every pre-commit-managed repo in this
-  # workspace rather than a repo-specific subset: one fewer list to keep in sync.
-  #
-  # This checks the *shape* of a subject, not whether the type is the right one, and accepts
-  # `Feat:` - there is no case-sensitivity option, and --strict only blocks fixup and merge commits.
-  - repo: https://github.com/compilerla/conventional-pre-commit
-    rev: v4.4.0
-    hooks:
-      - id: conventional-pre-commit
-        stages: [commit-msg]

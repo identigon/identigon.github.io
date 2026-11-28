@@ -11,10 +11,22 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nothing here pushes, so don't leave the token behind
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run format:check
+      # The .pre-commit-config.yaml hooks, including the shared format-markdown and lint-markdown,
+      # so a change made without prek installed (dependabot's included) is held to them too.
+      # gitleaks-system and check-pii read only the staged diff, which is empty here, and
+      # check-pii's patterns are on each committer's machine.
+      - name: Hooks (all files)
+        env:
+          SKIP: gitleaks-system,check-pii
+        run: |
+          pipx install prek==0.5.10
+          prek run --all-files --show-diff-on-failure
       - run: npm run docs:build
