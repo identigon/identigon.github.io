@@ -8,7 +8,9 @@ default_install_hook_types: [pre-commit, commit-msg]
 repos:
   # The owner's shared hooks. format-markdown (Prettier) and lint-markdown (markdownlint-cli2) carry
   # their own config: prose wrapped at 100 columns, code blocks left alone, and markdownlint's
-  # default rules, with this repository's one exception in .markdownlint-cli2.jsonc.
+  # default rules. VitePress slugs a heading that starts with a digit as `_4-...`, not GitHub's
+  # `4-...`, which MD051 checks links against; so a heading that a same-page link targets gets a
+  # custom anchor, `## 4. Validate the policy {#validate-the-policy}`, which both accept.
   # format-markdown runs first, since lint-markdown can't fix long lines. lint-commit-msg applies
   # commitlint's Conventional Commits rules unchanged, lower-case subject included.
   # sh-scripts-are-posix fails a `.sh` file whose shebang names Bash. check-pii rejects personal

@@ -181,12 +181,12 @@ valid choice, but not a silent one). The same rule applies to `postcode` above e
 is `QUASI_ID`: `SYNTHESISE` on a character-type column is shape-preserving fabrication with no
 fictionality guarantee unless it's paired with a `directIdStrategy` hint — `ALTEREGO_GENERIC` is
 still a valid, explicit choice, just not a silent default. Try deleting one of the three
-`directIdStrategy:` lines above and running [`validate`](#_4-validate-the-policy) against it, to see
+`directIdStrategy:` lines above and running [`validate`](#validate-the-policy) against it, to see
 that diagnostic for yourself before moving on. A `FOREIGN_KEY` column needs its `references` block
 too, naming the parent table and column, so the loader can translate the surrogate key on the other
 side once that table has been cloned.
 
-## 4. Validate the policy
+## 4. Validate the policy {#validate-the-policy}
 
 **Why:** a cheap pre-flight check before committing to a full `run` — it re-checks the policy
 against the _current_ source schema (no target connection, no data movement) using the same
