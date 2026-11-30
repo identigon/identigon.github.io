@@ -4,19 +4,19 @@ The public-facing site for the Identigon project, at <https://identigon.org> (id
 also resolves but isn't canonical — see "Custom domain"). Built with
 [VitePress](https://vitepress.dev/). Separate repo from `identigon/identigon` (the
 alterego/incognito/effigies monorepo) — see that repo's
-[`docs/adr/0034-identigon-github-io-as-a-separate-repository.md`](https://github.com/identigon/identigon/blob/main/docs/adr/0034-identigon-github-io-as-a-separate-repository.md)
+[`docs/decisions/0034-identigon-github-io-as-a-separate-repository.md`](https://github.com/identigon/identigon/blob/main/docs/decisions/0034-identigon-github-io-as-a-separate-repository.md)
 for why; don't merge the two, or move content between them, without a real decision.
 
 ## Documentation
 
 Decisions and backlog for this repo live in `identigon/identigon` now, not here — see
 [`DOC-MAP.md`](https://github.com/identigon/identigon/blob/main/DOC-MAP.md) there and
-`docs/adr/0033-extend-documentation-coverage-to-identigon-github-io.md`. Before writing a decision
-or a backlog item down:
+`docs/decisions/0033-extend-documentation-coverage-to-identigon-github-io.md`. Before writing a
+decision or a backlog item down:
 
 - A real choice (a rejected alternative worth naming) → an ADR in `identigon/identigon`'s
-  `docs/adr/`.
-- Outstanding work → an entry in `identigon/identigon`'s `PLAN.md`, tagged
+  `docs/decisions/`.
+- Outstanding work → an entry in `identigon/identigon`'s `docs/plan/README.md`, tagged
   `**Project:** identigon.github.io`.
 
 This file stays limited to what's genuinely local to this repo: build/deploy commands, and the
@@ -33,7 +33,8 @@ operational hazards below that only make sense standing inside it.
 Keep it to hand-written guide content only — see "Documentation" above for decisions/backlog.
 
 Generated reference material (Javadoc, etc.) isn't duplicated here — published from
-`identigon/identigon`'s CI and linked to once that exists (tracked in that repo's `PLAN.md`).
+`identigon/identigon`'s CI and linked to once that exists (tracked in that repo's
+`docs/plan/README.md`).
 
 ## Accuracy
 
@@ -72,8 +73,8 @@ runs the hooks on every pull request. Commit subjects follow Conventional Commit
 case, as the commit-msg hook requires.
 
 Publishing is automatic via `.github/workflows/deploy.yml` on every push to `main` — no
-release/version step (see `README.md`'s Decisions for why there's no `CHANGELOG.md`/
-`SPECIFICATION.md`).
+release/version step (`identigon/identigon`'s ADR-0033 gives why there's no `CHANGELOG.md` or
+specification: the site has no release history or contract of its own).
 
 The `identigon` org requires every `uses:` pinned to a full commit SHA, **transitively**: a
 composite action's internal `uses:` can be unpinned even when the top-level one isn't, failing at

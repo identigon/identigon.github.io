@@ -8,8 +8,8 @@ The actual `alterego` / `incognito` / `effigies` code lives in
 landing page only, and (eventually) hand-written guide content — generated reference material
 (Javadoc etc.) is expected to be published from the monorepo's own CI and linked in from here,
 rather than copied into this repo. This repo's own decisions and backlog live in
-`identigon/identigon`'s `docs/adr/` and `PLAN.md` instead, not here - see that repo's
-[`DOC-MAP.md`](https://github.com/identigon/identigon/blob/main/DOC-MAP.md).
+`identigon/identigon`'s `docs/decisions/` and `docs/plan/README.md` instead, not here - see that
+repo's [`DOC-MAP.md`](https://github.com/identigon/identigon/blob/main/DOC-MAP.md).
 
 ## Local development
 
