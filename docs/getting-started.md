@@ -113,6 +113,8 @@ Give every column a role. These are the ones you choose between:
 | `SENSITIVE` | A private value that is not an identifier, such as a health flag or notes. | Kept or removed, depending on your answers. |
 | `PAYLOAD`   | Ordinary data that says nothing about who a person is.                     | **The real value is kept.**                 |
 
+[Classify your columns](/classify-columns) helps you to choose, with examples for common columns.
+
 Primary and foreign keys have roles of their own, which `scaffold` suggests. The finished policy for
 the two tables is:
 

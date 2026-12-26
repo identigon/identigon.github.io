@@ -24,6 +24,7 @@ export default defineConfig({
   themeConfig: {
     nav: [
       { text: 'Getting Started', link: '/getting-started' },
+      { text: 'Classify columns', link: '/classify-columns' },
       { text: 'About', link: '/about' },
       {
         text: 'Changelog',

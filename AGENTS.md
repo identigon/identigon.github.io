@@ -25,7 +25,8 @@ operational hazards below that only make sense standing inside it.
 ## What lives here
 
 - `docs/index.md` — the landing/home page.
-- `docs/getting-started.md`, `docs/about.md` — hand-written guide content.
+- `docs/getting-started.md`, `docs/classify-columns.md`, `docs/about.md` — hand-written guide
+  content.
 - `docs/.vitepress/config.mts` — site nav/config.
 - `docs/public/CNAME` — the custom domain marker; see "Custom domain" before touching it.
 
