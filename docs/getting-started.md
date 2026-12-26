@@ -1,63 +1,58 @@
-# Getting Started
+# Getting started
 
-This walks through installing and running the Identigon CLI, which discovers a source database's
-schema, helps you author a declarative anonymisation policy, and runs it to produce a
-schema-identical, PII-free clone. If you want to work directly with the lower-level libraries
-instead of the CLI, more docs are coming; for now, see the READMEs in the
-[monorepo](https://github.com/identigon/identigon).
+Identigon makes a test copy of a PostgreSQL database with the personal data replaced by fictional
+data. This page takes you from an existing database to a finished copy, using the `identigon.jar`
+command-line tool.
 
-The schema used below (`customer`/`orders`, lower case — Postgres folds unquoted identifiers to
-lower case, so that's what you'll see even if you write `CREATE TABLE CUSTOMER`) is illustrative, to
-keep each step's output short. For a small, real, copy-pasteable schema you can run through every
-step yourself right now — DDL, seed data, and a finished `policy.yaml` included — see
-[`quickstart/`](https://github.com/identigon/identigon/tree/main/quickstart) in the monorepo.
+To try it first on a small sample database, use the
+[quickstart](https://github.com/identigon/identigon/tree/main/quickstart). One script runs every
+step below.
 
-## Prerequisites
+## Before you start
 
-- Java 25
-- A source database to anonymise, and a schema-identical target database to clone into —
-  **PostgreSQL is what's actually tested and tuned today** (batch optimisation, sequence reset,
-  FK/trigger isolation). Other JDBC-accessible databases can be reached through a generic-ANSI
-  fallback path, but it's untested — treat it as "might work," not "supported." For PostgreSQL,
-  produce the target with `pg_dump --schema-only --no-owner --no-privileges`, then load that into an
-  empty database — leaving out `--schema-only` is silently catastrophic, since `run` loads _into_
-  the target rather than replacing it:
+You need:
 
-  ```sh
-  pg_dump --schema-only --no-owner --no-privileges -d source_db > schema.sql
-  psql -d target_db -f schema.sql
-  ```
-
-- `identigon.jar`, the runnable CLI. Either build it yourself — clone
-  [identigon/identigon](https://github.com/identigon/identigon) and run `./gradlew build` (produces
-  it under `effigies/build/libs/`) — or skip the build and download the prebuilt jar directly from
-  the
+- Java 25.
+- `identigon.jar`, from the
   [latest release](https://github.com/identigon/identigon/releases/latest/download/identigon.jar).
-  The commands below assume `effigies/build/libs/identigon.jar`; adjust the path if you downloaded
-  it instead.
+- A source database to copy. PostgreSQL is the only database Identigon is tested with.
+- An empty target database with the same tables.
 
-Two more commands sit alongside the four walked through below: `identigon.jar version` prints the
-running build's version (worth including in a bug report), and `identigon.jar help` (also the
-default with no arguments) lists every command with a one-line description.
-
-## 1. Discover the schema
-
-**Why:** before anything is generated, it's worth seeing exactly what the CLI will be working with —
-every table and column it can see, and how they relate. It's a quick sanity check, and it touches
-metadata only; no row values are ever read at this step.
+To create the target, copy the structure of the source without its rows:
 
 ```sh
-export IDENTIGON_SOURCE_PASSWORD="secret"
-java -jar effigies/build/libs/identigon.jar discover \
-  --source-url "jdbc:postgresql://..." --source-user "admin"
+pg_dump --schema-only --no-owner --no-privileges -d source_db > schema.sql
+psql -d target_db -f schema.sql
 ```
 
-**Produces:** a human-readable summary printed to stdout — nothing is written to a file. Each table,
-with every column annotated by type and, where relevant, `pk` / `fk -> <table>`:
+::: warning
+
+Do not leave out `--schema-only`. Without it, `pg_dump` also copies the real rows, personal data
+included, into the target.
+
+:::
+
+Identigon reads database passwords from environment variables, so that they never appear in a file
+or on the command line:
+
+```sh
+export IDENTIGON_SOURCE_PASSWORD="..."
+export IDENTIGON_TARGET_PASSWORD="..."   # only needed for the run command
+```
+
+## 1. See what is in the source {#discover}
+
+`discover` lists the tables and columns Identigon can see. It reads no rows and writes no file.
+
+```sh
+java -jar identigon.jar discover \
+  --source-url "jdbc:postgresql://localhost/source_db" --source-user "admin"
+```
+
+For a database with two tables, it prints:
 
 ```text
-(Types shown are JDBC's own names, not necessarily the database's - e.g. PostgreSQL's BOOLEAN
-reports here as BIT, and TEXT as VARCHAR.)
+Schema: public
 
 Table: customer
   id (type: BIGINT, pk)
@@ -72,82 +67,58 @@ Table: orders
   created_at (type: TIMESTAMP)
 ```
 
-## 2. Scaffold a policy
+Identigon copies one database schema at a time. It uses the connection's default, usually `public`,
+and lists the tables it finds in other schemas. To use a different one, add `--schema <name>` to
+`discover` and `scaffold`.
 
-**Why:** turns that same metadata into an actual starter config, instead of you hand-writing YAML
-against the whole schema from scratch. It also runs deterministic name-heuristics (e.g. a column
-ending in `email` suggests `DIRECT_ID`) and leaves the suggestion as a comment — never applied — so
-you have a head start without anything being silently classified on your behalf.
+## 2. Draft a policy {#scaffold}
+
+The policy is a file that says what happens to each column. `scaffold` writes a draft:
 
 ```sh
-java -jar effigies/build/libs/identigon.jar scaffold \
-  --source-url "jdbc:postgresql://..." --source-user "admin" \
-  --out ./policy.draft.yaml
+java -jar identigon.jar scaffold \
+  --source-url "jdbc:postgresql://localhost/source_db" --source-user "admin" \
+  --out policy.yaml
 ```
 
-**Produces:** a `policy.draft.yaml` file, one entry per table/column, every `role:` left blank — a
-suggestion in the comment where a heuristic matched, a pointer to the
-[role vocabulary](https://github.com/identigon/identigon/blob/main/docs/spec/incognito.md#41-column-roles---transformation)
-(the nine usable `ColumnRole` values, plus five reserved ones that parse but fail fast) where none
-did:
+The notes at the top of the file explain every role and setting. Below them is an entry for each
+column. This is part of the draft for the tables above:
 
 ```yaml
-# The `type:` shown against each column below is JDBC's own name, not necessarily the
-# database's - e.g. PostgreSQL's BOOLEAN reports here as JDBC's BIT, and TEXT as VARCHAR.
-# Still a reliable input for choosing a strategy, just not identical to what the DDL says.
+schema: public
+
 tables:
   customer:
     columns:
-      id: # type: BIGINT, pk
-        role: # TODO classify (Suggestion: PRIMARY_KEY, structurally discovered - not a guess)
-        surrogateStrategy: # TODO if PRIMARY_KEY (Suggestion: SEQUENTIAL_LONG)
-      first_name: # type: VARCHAR
-        role: # TODO classify (Suggestion: DIRECT_ID based on NAME_PATTERN)
-        directIdStrategy: # TODO if DIRECT_ID (Suggestion: ALTEREGO_NAME)
-      email: # type: VARCHAR
-        role: # TODO classify (Suggestion: DIRECT_ID based on EMAIL_PATTERN)
-        directIdStrategy: # TODO if DIRECT_ID (Suggestion: ALTEREGO_EMAIL)
-      postcode: # type: VARCHAR
-        role: # TODO classify (Suggestion: QUASI_ID based on POSTCODE_PATTERN)
-        directIdStrategy: # TODO if QUASI_ID (Suggestion: ALTEREGO_POSTCODE)
+      email:            # type: VARCHAR
+        role: # suggested: DIRECT_ID - the name looks like an email address
+        directIdStrategy: # suggested: EMAIL - other kinds are listed under DIRECT_ID
   orders:
     columns:
-      id: # type: BIGINT, pk
-        role: # TODO classify (Suggestion: PRIMARY_KEY, structurally discovered - not a guess)
-        surrogateStrategy: # TODO if PRIMARY_KEY (Suggestion: SEQUENTIAL_LONG)
-      customer_id: # type: BIGINT, fk -> customer
-        role: # TODO classify (Suggestion: FOREIGN_KEY -> customer, structurally discovered - not a guess)
-        references: # TODO if FOREIGN_KEY (Suggestion: {table: customer, column: id})
-      total: # type: NUMERIC
-        role: # TODO classify - see docs/spec/incognito.md §4.1 for the full ColumnRole vocabulary; run fails closed until filled
-      created_at: # type: TIMESTAMP
-        role: # TODO classify - see docs/spec/incognito.md §4.1 for the full ColumnRole vocabulary; run fails closed until filled
+      total:            # type: NUMERIC
+        role: # needs your decision: DIRECT_ID | QUASI_ID | SENSITIVE | PAYLOAD (see Roles above)
 ```
 
-`id` and `customer_id` actually get the _most_ confident kind of suggestion here, not none: a real
-primary-key/foreign-key constraint is a structural fact, checked before any name-based heuristic
-runs, so it's labelled "structurally discovered - not a guess" rather than a `_PATTERN`-based guess
-like `first_name`/`email`/`postcode` above. Either way, nothing is assigned for you — every `role:`
-is still left blank, yours to fill in explicitly.
+Suggestions come from key constraints and column names, not from your data. They are only comments:
+every setting is left blank for you to fill in.
 
-## 3. Author the policy
+## 3. Decide what happens to each column {#_3-author-the-policy}
 
-**Why:** this is the step where the actual privacy judgment happens — deciding what each column
-_is_. It's deliberately a human decision (optionally assisted): the run refuses to start until every
-column has an explicit role, so nothing new in the source can slip through unclassified — see
-[Fail-closed, always](/about#fail-closed-always) for why that's a hard rule, not a default.
+Give every column a role. These are the ones you choose between:
 
-Identigon ships an Agent Skill (`.agents/skills/identigon-policy-author/SKILL.md`) that AI
-assistants — Claude, Antigravity, Copilot, and similar — can use to interview you and fill in the
-scaffold. It batches related columns (e.g. every audit timestamp at once) so you're not answering
-one question per column, and asks for your explicit confirmation before assigning anything —
-Identigon never assigns a role behind your back. You can also hand-edit the YAML directly; it's a
-plain declarative file.
+| Role        | Use it for                                                                 | What happens                                |
+| :---------- | :------------------------------------------------------------------------- | :------------------------------------------ |
+| `DIRECT_ID` | A value that identifies a person on its own, such as a name or email.      | Replaced with a fictional value.            |
+| `QUASI_ID`  | A value that helps to identify a person, such as a birth date or postcode. | Replaced, or for a date, moved.             |
+| `SENSITIVE` | A private value that is not an identifier, such as a health flag or notes. | Kept or removed, depending on your answers. |
+| `PAYLOAD`   | Ordinary data that says nothing about who a person is.                     | **The real value is kept.**                 |
 
-**Produces:** the same file, every `role:` now filled in and renamed to `policy.yaml` — a runnable
-config with nothing left blank:
+Primary and foreign keys have roles of their own, which `scaffold` suggests. The finished policy for
+the two tables is:
 
 ```yaml
+schema: public
+
 tables:
   customer:
     columns:
@@ -155,13 +126,13 @@ tables:
         role: PRIMARY_KEY
       first_name:
         role: DIRECT_ID
-        directIdStrategy: ALTEREGO_NAME
+        directIdStrategy: FIRST_NAME
       email:
         role: DIRECT_ID
-        directIdStrategy: ALTEREGO_EMAIL
+        directIdStrategy: EMAIL
       postcode:
         role: QUASI_ID
-        directIdStrategy: ALTEREGO_POSTCODE
+        directIdStrategy: POSTCODE
   orders:
     columns:
       id:
@@ -175,87 +146,50 @@ tables:
         role: PAYLOAD
 ```
 
-A `DIRECT_ID` column must name a `directIdStrategy` too, not just the role — a bare
-`role: DIRECT_ID` fails closed exactly like an unclassified column does (`ALTEREGO_GENERIC` is a
-valid choice, but not a silent one). The same rule applies to `postcode` above even though its role
-is `QUASI_ID`: `SYNTHESISE` on a character-type column is shape-preserving fabrication with no
-fictionality guarantee unless it's paired with a `directIdStrategy` hint — `ALTEREGO_GENERIC` is
-still a valid, explicit choice, just not a silent default. Try deleting one of the three
-`directIdStrategy:` lines above and running [`validate`](#validate-the-policy) against it, to see
-that diagnostic for yourself before moving on. A `FOREIGN_KEY` column needs its `references` block
-too, naming the parent table and column, so the loader can translate the surrogate key on the other
-side once that table has been cloned.
+`directIdStrategy` is the kind of value to generate. If none of the kinds fits, `SHAPE_PRESERVING`
+swaps each letter and digit for a random one, but the result may look like a real value.
 
-## 4. Validate the policy {#validate-the-policy}
+An AI coding assistant can help. The
+[`identigon-policy-author` skill](https://github.com/identigon/identigon/tree/main/.agents/skills/identigon-policy-author)
+makes it ask you about related columns together and wait for your confirmation. You remain
+responsible for each decision, because a wrong role can copy personal data.
 
-**Why:** a cheap pre-flight check before committing to a full `run` — it re-checks the policy
-against the _current_ source schema (no target connection, no data movement) using the same
-fail-closed diagnostics `run` would raise for that same check, so a schema migration that leaves the
-policy stale is caught immediately rather than mid-run. That's everything `run` checks about the
-policy against the source schema; target state (e.g. whether the target already has rows) is only
-ever checked at `run` time, since `validate` never connects to one — a green `validate` is not a
-guarantee `run` will succeed. It's still a better CI-gate story than a clone-and-build `run`: wire
-this into a pipeline to fail a PR the moment `policy.yaml` drifts from the source schema, without
-needing a target database at all.
+## 4. Check the policy {#validate-the-policy}
+
+`validate` compares the policy with the source database. It copies nothing and does not need the
+target. It reads `policy.yaml` in the current directory unless you add `--policy <file>`.
 
 ```sh
-export IDENTIGON_SOURCE_PASSWORD="secret"
-java -jar effigies/build/libs/identigon.jar validate \
-  --policy ./policy.yaml \
-  --source-url "jdbc:postgresql://..." --source-user "admin"
+java -jar identigon.jar validate \
+  --source-url "jdbc:postgresql://localhost/source_db" --source-user "admin"
 ```
 
-`--policy` defaults to `./policy.yaml` if omitted; `--source-url` and `--source-user` are required.
-
-**Produces:** nothing is written to a file — a one-line confirmation on success:
+If anything is missing or wrong, it lists every problem at once and exits with status `1`. For
+example, if `email` has no `directIdStrategy`:
 
 ```text
-Policy is valid against 2 discovered table(s).
+Error: Fail-closed: 1 issue(s) found - fix all at once, not one run at a time:
+  - DIRECT_ID column 'email' in table 'customer' needs a directIdStrategy, the kind of value to
+    replace it with: NAME, FIRST_NAME, LAST_NAME, ORGANISATION, CITY, ...
 ```
 
-An invalid policy (e.g. a column the schema now has that the policy doesn't classify) exits non-zero
-with the same fail-closed diagnostic `run` would raise, printed to stderr instead.
+When the policy is complete, it prints:
 
-## 5. Run
+```text
+Policy is valid: it covers 2 of 2 discovered table(s).
+```
 
-**Why:** this is the actual anonymisation — a deterministic, model-free execution against the
-now-finished policy. Nothing judgment-shaped happens here; if the policy is valid, the run is fully
-reproducible from it.
+It also warns about any table that the policy leaves out, because its rows will not be copied. Run
+`validate` again whenever the source database's structure changes, for example as a check in your
+build pipeline.
+
+## 5. Make the copy {#run}
 
 ```sh
-export IDENTIGON_SOURCE_PASSWORD="secret"
-export IDENTIGON_TARGET_PASSWORD="secret"
-
-# Only required when policy.yaml sets saltMode: persistent or reproducible
-export IDENTIGON_SALT="my-secret-salt-bytes"
-
-java -jar effigies/build/libs/identigon.jar run \
-  --policy ./policy.yaml \
-  --source-url "jdbc:postgresql://..." --source-user "admin" \
-  --target-url "jdbc:postgresql://..." --target-user "admin"
+java -jar identigon.jar run \
+  --source-url "jdbc:postgresql://localhost/source_db" --source-user "admin" \
+  --target-url "jdbc:postgresql://localhost/target_db" --target-user "admin"
 ```
-
-Credentials and salt bytes come from the environment, never from the policy file itself.
-
-`run` refuses to start if any table it would load into already has rows — pointing it at the wrong
-database (a mistyped `--target-url`, most plausibly) is otherwise silently destructive: a failed run
-rolls back by deleting every row it touched, which would take pre-existing data with it. `--force`
-skips this check — it does not empty the target for you. If the existing rows collide (the common
-case), the run still fails and compensation deletes them anyway; `--force` is for a target you know
-won't collide (partially populated, or tables outside the policy), having accepted that a failure
-will still clear it. To re-run cleanly against the same target, truncate it first:
-
-```text
-Error executing pipeline: org.identigon.incognito.api.IncognitoException$ConfigException:
-Fail-closed: 2 target table(s) already have data - run only loads into an empty target, and a
-failed run deletes existing rows during compensation:
-  - 'customer' has 1 row(s)
-  - 'orders' has 1 row(s)
-Point at an empty target, or pass --force if you accept that risk.
-```
-
-**Produces:** the anonymised clone, loaded into the target database — plus a short summary and three
-DPIA report files written to the working directory:
 
 ```text
 Starting anonymisation pipeline (Salt Mode: ephemeral)...
@@ -265,34 +199,40 @@ Rows processed: 1245
 DPIA artefact written to ./dpia-report.html, ./dpia-report.json and ./dpia-report.md
 ```
 
-## 6. Review the DPIA report
+`run` refuses to start if a table it would load already has rows. This protects a database you did
+not mean to use, because a run that fails deletes all the rows in the tables it was loading. To
+repeat a run, empty the target tables first. `--force` turns the check off, but does not empty the
+tables for you.
 
-**Why:** a run completing without error isn't proof the classification was right — this is the
-safety net that lets you (or a reviewer) actually check. It records referential integrity, the
-transformation applied per column, any misdeclaration-lint or structural-uniqueness findings, and a
-handful of illustrative synthetic sample rows, so nobody has to trust the run blind. Each column
-also gets its own `Fictionality Verified` field — `yes` when a typed guarantee was actually checked
-against the target (e.g. `postcode` above), `—` when the column's strategy carries no such check to
-run — a finer-grained companion to the table-level flag, which only says no verification _failed_,
-not that every column was checked.
+## 6. Review the report {#report}
 
-**Produces:** the same report in three formats, generated from the run above —
+Each run writes the same report in three formats: HTML to read, JSON for other programs, and
+Markdown to compare between runs. Use it to check your decisions, because a run can succeed with a
+column in the wrong role. It records:
 
-- `dpia-report.html` — presentation-ready
-- `dpia-report.json` — machine-readable
-- `dpia-report.md` — human-diffable, good for a pull request
+- what was done to each column, with made-up sample values
+- whether real values from the source were found in the copy
+- columns you marked as shared by many people that hold more distinct values than expected
+- tables in other schemas, which were not copied.
 
-## Salt modes
+`Fictionality Verified` is `yes` for a column whose new values were checked against a range that is
+never issued to real people, such as reserved email domains. A dash means there is no such check for
+that kind of value.
 
-`policy.yaml` declares how the run's secret salt is handled:
+The report supports a data protection impact assessment (DPIA). It does not replace one.
 
-| Mode                  | Behaviour                                                                                                                                                   |
-| :-------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ephemeral` (default) | A fresh random salt per run, destroyed on completion. Irreversible and unlinkable — nobody, including you, can map a fabricated value back to the original. |
-| `persistent`          | A fixed, caller-supplied salt (`IDENTIGON_SALT`). Repeatable across runs, but linkable — forfeits irreversibility.                                          |
-| `reproducible`        | A fixed salt (`IDENTIGON_SALT`) and RNG seed (`IDENTIGON_SEED`). Byte-for-byte identical output on every run — for test fixtures.                           |
+## Repeatable copies {#salt-modes}
 
-`IDENTIGON_SALT` must be at least 16 bytes for `persistent` and `reproducible` modes (the
-`"my-secret-salt-bytes"` example above is 20 bytes, comfortably over). `IDENTIGON_SEED` is optional
-for `reproducible` mode and defaults to `0` if unset. The salt is never logged, and never appears in
-the policy file itself.
+Identigon generates values from a secret called a salt. The `saltMode` setting at the top of the
+policy controls whether two runs give the same values:
+
+| `saltMode`            | Result                                                                                                                        |
+| :-------------------- | :---------------------------------------------------------------------------------------------------------------------------- |
+| `ephemeral` (default) | A new random salt for each run, destroyed at the end. Two copies cannot be linked to each other.                              |
+| `persistent`          | You supply the salt. The same source value gives the same fictional value each time, so copies can be linked.                 |
+| `reproducible`        | You supply the salt and, optionally, a number called the seed. The same source, policy, salt and seed give an identical copy. |
+
+For the last two, set `IDENTIGON_SALT` to a secret of at least 16 bytes. A long random value is
+best, for example from `openssl rand -hex 32`. Protect it like a password: anyone who has it can
+test whether a guessed real value matches one in the copy. `reproducible` also reads the seed from
+`IDENTIGON_SEED`, a whole number that defaults to `0`.
