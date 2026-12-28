@@ -125,12 +125,8 @@ shipped_on:
   coherenceGroup: order_dates
 ```
 
-::: warning
-
-`coherenceGroup` works only with `JITTER_DAYS`. The other settings ignore it without a message, and
-the dates can end up in the wrong order.
-
-:::
+`validate` and `run` refuse a `coherenceGroup` on a column that does not use `JITTER_DAYS`, and
+different `jitterDays` within one group in a table, because the dates would not move together.
 
 ## `SENSITIVE`: private, but not an identifier {#sensitive}
 
@@ -159,12 +155,12 @@ notes:
 | `CONSTANT`          | `REDACTED`, or your own `redactionConstant` | `0`, or 1 January 1970 |
 | `MASK`              | Each character becomes `*`                  | `0`, or 1 January 1970 |
 
-You can instead replace the value, as for `QUASI_ID`, by giving a `quasiIdStrategy`. For text or a
-number, always add a `directIdStrategy` too. Without one, Identigon uses `SHAPE_PRESERVING` and does
-not tell you.
+You can instead replace the value, as for `QUASI_ID`, by giving a `quasiIdStrategy`. With
+`SYNTHESISE`, text or a number also needs a `directIdStrategy`.
 
-`CLEAR` needs a column that allows nulls. If it does not, `run` stops with an error and `validate`
-does not warn you, so use `CONSTANT` instead. `MASK` shows how long the original was.
+`CLEAR` needs a column that allows nulls. If the column does not, `validate` and `run` refuse the
+policy, so use `CONSTANT` instead. For a type with no placeholder, such as `bytea`, `CONSTANT` and
+`MASK` also empty the column, so they are refused too. `MASK` shows how long the original text was.
 
 After a run, the report lists any column marked `distinguishing: false` that has more than 64
 different values. Check those again, because they may not be shared as widely as you thought.
