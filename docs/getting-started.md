@@ -16,7 +16,7 @@ You need:
 - `identigon.jar`, from the
   [latest release](https://github.com/identigon/identigon/releases/latest/download/identigon.jar).
 - A PostgreSQL database to copy. Identigon does not support any other kind of database.
-- An empty target database with the same tables.
+- An empty target database with the same tables and foreign keys.
 
 To create the target, copy the structure of the source without its rows:
 
@@ -210,17 +210,26 @@ not mean to use, because a run that fails deletes all the rows in the tables it 
 repeat a run, empty the target tables first. `--force` turns the check off, but does not empty the
 tables for you.
 
+After loading, `run` checks the copy. If a check fails, it prints the reason and exits with status
+`1`. Do not use that copy. Its rows stay in the target so that you can find out what went wrong.
+
+A run that is interrupted cannot be resumed. Empty the target and start again. If `run` then says
+that the target has no foreign key, create the target again from `schema.sql`.
+
 ## 6. Review the report {#report}
 
-Each run writes the same report in three formats: HTML to read, JSON for other programs, and
-Markdown to compare between runs. Use it to check your decisions, because a run can succeed with a
-column in the wrong role. No check flags real personal data in an ordinary column marked `PAYLOAD`,
-so look at those columns in particular. It records:
+Each completed run writes the same report in three formats: HTML to read, JSON for other programs,
+and Markdown to compare between runs. Use it to check your decisions, because a run can succeed with
+a column in the wrong role. No check flags real personal data in an ordinary column marked
+`PAYLOAD`, so look at those columns in particular. It records:
 
 - what was done to each column, with made-up sample values
 - whether real values from the source were found in the copy
 - columns you marked as shared by many people that hold more distinct values than expected
 - tables in other schemas, which were not copied.
+
+`run` renames any earlier report to `dpia-report.previous.*` when it starts. If there is no
+`dpia-report.html` afterwards, the run did not finish.
 
 `Fictionality Verified` is `yes` for a column whose new values were checked against a range that is
 never issued to real people, such as reserved email domains. A dash means there is no such check for
