@@ -4,6 +4,8 @@
 # `prek install` (and `pre-commit install`) wire only the pre-commit hook type unless told
 # otherwise, which would leave the commit-msg hook below installed but never invoked.
 default_install_hook_types: [pre-commit, commit-msg]
+# Keeps the hooks that name no stage out of commit-msg.
+default_stages: [pre-commit]
 
 repos:
   # The owner's shared hooks. format-markdown (Prettier) and lint-markdown (markdownlint-cli2) carry
@@ -17,8 +19,16 @@ repos:
   # details in the staged diff and the commit message; check-pii-files and check-pii-history run
   # by hand: `prek run --stage manual check-pii-files --all-files`, and the same for
   # check-pii-history.
+  #
+  # gitleaks, actionlint and check-links run the program on PATH (`scoop install gitleaks actionlint
+  # lychee`, or `brew install`). gitleaks scans the staged changes; gitleaks-history scans every
+  # commit, by hand: `prek run --stage manual gitleaks-history`. actionlint checks the workflows,
+  # with ShellCheck on each `run:` step where that is on PATH. check-links runs by hand, because
+  # external sites fail for reasons unrelated to a commit; the nightly link-check.yml also resolves
+  # the site's root-relative links, which this hook can't:
+  # `prek run --stage manual check-links --all-files`.
   - repo: https://github.com/dconneely/hooks
-    rev: e2b1dd1b9b6b72a44f9aecd3b9dc2afeca0e886f # frozen: v0.4.1
+    rev: 7c97245ef1fae31fc626ab0c69d1c0caaeb9a5c9 # frozen: v0.6.0
     hooks:
       - id: lint-commit-msg
       - id: format-markdown
@@ -38,21 +48,13 @@ repos:
         id: check-pii-files
       - <<: *check-pii
         id: check-pii-history
-
-  # gitleaks-system, not the default gitleaks, which builds the binary from source with Go on
-  # first run: that produces an unsigned, reputation-less executable in AppData, which Windows
-  # Smart App Control blocks outright (os error 4551). Needs gitleaks on PATH (`scoop install
-  # gitleaks`, `brew install gitleaks`, or a release binary).
-  - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.30.1
-    hooks:
-      - id: gitleaks-system
-        # `gitleaks git --staged` reads the staged diff itself and takes at most one path, so
-        # passing it the changed filenames makes it exit with "accepts at most 1 arg(s)".
-        pass_filenames: false
+      - id: gitleaks
+      - id: gitleaks-history
+      - id: actionlint
+      - id: check-links
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # frozen: v6.0.0
     hooks:
       - id: trailing-whitespace
       - id: end-of-file-fixer
@@ -67,28 +69,3 @@ repos:
       # being the fix for it.
       - id: mixed-line-ending
         args: [--fix=lf]
-
-  # Link rot, on demand only: `prek run --hook-stage manual lychee` (or `pre-commit run
-  # --hook-stage manual lychee`). Deliberately NOT on commit - external hosts fail for reasons
-  # unrelated to the change under review, and a hook that blocks a commit because someone else's
-  # server is down is a hook that gets bypassed. `.github/workflows/link-check.yml` runs the same
-  # flags nightly, scoped to docs/.
-  #
-  # --method get, not the default HEAD: some hosts answer HEAD with an error and GET with 200.
-  # Needs lychee on PATH (`scoop install lychee`, `brew install lychee`, or a release binary).
-  - repo: https://github.com/lycheeverse/lychee
-    rev: lychee-v0.24.2
-    hooks:
-      - id: lychee-system
-        stages: [manual]
-        args: [--no-progress, --method, get, --max-concurrency, "4"]
-
-  - repo: local
-    hooks:
-      # Checks the workflows, including ShellCheck on each `run:` step where ShellCheck is on PATH. Needs
-      # actionlint on PATH (`scoop install actionlint`).
-      - id: actionlint
-        name: actionlint (GitHub Actions workflows)
-        language: system
-        entry: actionlint
-        files: ^\.github/workflows/[^/]+\.ya?ml$

@@ -29,12 +29,12 @@ jobs:
       - run: npm ci
       # The .pre-commit-config.yaml hooks, including the shared format-markdown and lint-markdown,
       # so a change made without prek installed (dependabot's included) is held to them too.
-      # gitleaks-system and check-pii read only the staged diff, which is empty here, and
+      # gitleaks and check-pii read only the staged diff, which is empty here, and
       # check-pii's patterns are on each committer's machine. actionlint is not installed here, so it
       # runs on commit only.
       - name: Hooks (all files)
         env:
-          SKIP: gitleaks-system,check-pii,actionlint
+          SKIP: gitleaks,check-pii,actionlint
         run: |
           pipx install prek==0.5.10
           prek run --all-files --show-diff-on-failure
