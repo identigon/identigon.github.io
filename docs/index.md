@@ -5,7 +5,7 @@ hero:
   name: "Identigon"
   text: "Anonymise a database, credibly."
   tagline:
-    Deterministic anonymisation and privacy-preserving database cloning — for test, staging, and
+    Deterministic anonymisation and privacy-preserving PostgreSQL cloning — for test, staging, and
     demo environments that need real-looking data without real PII.
   actions:
     - theme: brand

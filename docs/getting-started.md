@@ -15,7 +15,7 @@ You need:
 - Java 25.
 - `identigon.jar`, from the
   [latest release](https://github.com/identigon/identigon/releases/latest/download/identigon.jar).
-- A source database to copy. PostgreSQL is the only database Identigon is tested with.
+- A PostgreSQL database to copy. Identigon does not support any other kind of database.
 - An empty target database with the same tables.
 
 To create the target, copy the structure of the source without its rows:
@@ -234,7 +234,14 @@ policy controls whether two runs give the same values:
 | `persistent`          | You supply the salt. The same source value gives the same fictional value each time, so copies can be linked.                 |
 | `reproducible`        | You supply the salt and, optionally, a number called the seed. The same source, policy, salt and seed give an identical copy. |
 
-For the last two, set `IDENTIGON_SALT` to a secret of at least 16 bytes. A long random value is
-best, for example from `openssl rand -hex 32`. Protect it like a password: anyone who has it can
-test whether a guessed real value matches one in the copy. `reproducible` also reads the seed from
+For the last two, create a salt once with `openssl rand -hex 32`. Set `IDENTIGON_SALT` to `hex:`
+followed by the result, and use the same value for every run. `base64:` followed by base64 text also
+works. The salt must be at least 16 bytes long once decoded.
+
+Protect the salt like a password: anyone who has it can test whether a guessed real value matches
+one in the copy. Do not use a phrase you made up, because someone with the copy could find it by
+trial.
+
+A salt with no prefix is read as plain text and still works, with a warning. If you already use one,
+adding a prefix changes the generated values. `reproducible` also reads the seed from
 `IDENTIGON_SEED`, a whole number that defaults to `0`.

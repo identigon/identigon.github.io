@@ -17,7 +17,8 @@ it and adds exactly one capability.
 
 **alterego turns one value into one fictional value.** It's deterministic in
 `(salt, domain, value)`, stateless with respect to any dataset, and database-agnostic — the same
-library works on a CSV column or an API payload, not just a JDBC result set.
+library works on a CSV column or an API payload, not just a database. The two layers above it
+support PostgreSQL only.
 
 **incognito owns everything relational**: schema discovery, topological load order, key translation
 (so a rewritten primary key propagates correctly to every foreign key referencing it), coherent
