@@ -210,6 +210,10 @@ not mean to use, because a run that fails deletes all the rows in the tables it 
 repeat a run, empty the target tables first. `--force` turns the check off, but does not empty the
 tables for you.
 
+For a large database, give Java more memory by adding `-Xmx` before `-jar`, such as
+`java -Xmx4g -jar identigon.jar run`. Allow 1 GB for every 5 million rows, or 2 GB if the policy
+uses `INHERITED_ATTRIBUTE`. By default, Java uses up to a quarter of the computer's memory.
+
 After loading, `run` checks the copy. If a check fails, it prints the reason and exits with status
 `1`. Do not use that copy. Its rows stay in the target so that you can find out what went wrong.
 
