@@ -153,8 +153,12 @@ swaps each letter and digit for a random one, but the result may look like a rea
 
 An AI coding assistant can help. The
 [`identigon-policy-author` skill](https://github.com/identigon/identigon/tree/main/.agents/skills/identigon-policy-author)
-makes it ask you about related columns together and wait for your confirmation. You remain
-responsible for each decision, because a wrong role can copy personal data.
+makes it ask you about related columns together and wait for your confirmation.
+
+However the policy was drafted, review the finished file yourself, above all the columns that keep
+their real values: `PAYLOAD`, and `SENSITIVE` with `distinguishing: false`. You are responsible for
+each decision, because a wrong role can copy personal data. The next step finds a column with no
+role, but it cannot tell that a role is wrong.
 
 ## 4. Check the policy {#validate-the-policy}
 
@@ -210,7 +214,8 @@ tables for you.
 
 Each run writes the same report in three formats: HTML to read, JSON for other programs, and
 Markdown to compare between runs. Use it to check your decisions, because a run can succeed with a
-column in the wrong role. It records:
+column in the wrong role. No check flags real personal data in an ordinary column marked `PAYLOAD`,
+so look at those columns in particular. It records:
 
 - what was done to each column, with made-up sample values
 - whether real values from the source were found in the copy

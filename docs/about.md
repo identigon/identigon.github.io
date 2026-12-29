@@ -79,7 +79,13 @@ An AI agent may help you _author_ a policy — interviewing you about ambiguous 
 related questions so you're not answering one at a time, never assigning a role without your
 explicit confirmation. It never participates in _running_ one. The produced `policy.yaml` is the
 durable, reviewable, checked-in boundary between judgment and execution: once it's written, the
-anonymisation run itself is a deterministic, reproducible, model-free `incognito` execution, and the
-accountability (DPIA) report it emits is the safety net that catches a wrong classification —
-source-value survival checks, a misdeclaration lint, structural-uniqueness findings, and
-illustrative sample rows showing exactly what the clone looks like.
+anonymisation run itself is a deterministic, reproducible, model-free `incognito` execution.
+
+The agent only helps to draft. A person reviews and owns every classification in `policy.yaml`. The
+protection comes from that review and from the deterministic parts: the checked-in policy,
+`validate`, and a `run` that refuses an unclassified column.
+
+The accountability (DPIA) report supports the review. It has source-value survival checks, a
+misdeclaration lint, structural-uniqueness findings, and illustrative sample rows showing what the
+clone looks like. It does not catch every wrong classification: no check flags real personal data in
+an ordinary column marked `PAYLOAD`.
