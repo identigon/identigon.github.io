@@ -66,7 +66,7 @@ documents which category it falls into.
 The one mistake that leaks real data is an identifier nobody classified — a column the policy simply
 didn't mention, copied through on the assumption it's harmless. So every discovered column must
 resolve to an explicit role before a run starts. Auto-inference — whether a regex heuristic in
-`scaffold` today or an agent tomorrow — only ever writes a _suggestion_ into the authoring artifact
+`scaffold` today or an agent tomorrow — only ever writes a _suggestion_ into the authoring artefact
 as a comment; it never assigns a role on its own, and it never runs at `validate`/`run` time at all.
 An unclassified column aborts the run, every time. A brand-new column appearing in the source will
 break a previously-passing policy until someone classifies it — deliberately: that's the mechanism,
